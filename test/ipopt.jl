@@ -359,7 +359,7 @@ end
     end
     @test raw isa NonconvexCore.JuMPModelObjective
 
-    # symbolic=false routes through _jump_evaluator and reads the Jacobian
+    # symbolic=false routes through NonconvexCore.jump_evaluator and reads the Jacobian
     # and Hessian straight from the single Nonlinear evaluator; both
     # first-order and second-order variants exercise the sparse jump branch.
     for symbolic in (false,), first_order in (true, false)
@@ -374,7 +374,7 @@ end
     end
 end
 
-@testitem "_jump_evaluator branches" begin
+@testitem "jump_evaluator branches" begin
     using NonconvexIpopt, NonconvexCore, JuMP, Test
 
     # Plain models: no shared JuMP evaluator.
@@ -382,11 +382,7 @@ end
     addvar!(m, [-1.0, -1.0], [1.0, 1.0])
     add_ineq_constraint!(m, x -> x[1]^2 + x[2]^2 - 1.0)
     vm = NonconvexCore.tovecmodel(m)[1]
-    @test NonconvexIpopt._jump_evaluator(
-        NonconvexCore.getobjective(vm),
-        NonconvexCore.getineqconstraints(vm),
-        NonconvexCore.geteqconstraints(vm),
-    ) === nothing
+    @test NonconvexCore.jump_evaluator(vm) === nothing
 
     # Pure affine/quadratic JuMP models convert through the closed-form
     # channel; the fast path covers them through the shared evaluator too.
@@ -395,11 +391,8 @@ end
     JuMP.@constraint(jm, x[1]^2 + x[2]^2 <= 1.0)
     JuMP.@objective(jm, Min, x[1] + x[2])
     dm = NonconvexCore.DictModel(jm)
-    @test NonconvexIpopt._jump_evaluator(
-        NonconvexCore.getobjective(dm),
-        NonconvexCore.getineqconstraints(dm),
-        NonconvexCore.geteqconstraints(dm),
-    ) !== nothing
+    jvm = NonconvexCore.tovecmodel(dm)[1]
+    @test NonconvexCore.jump_evaluator(jvm) !== nothing
 
     # Nonlinear JuMP models: the objective and constraints share the single
     # Nonlinear evaluator, so it is returned.
@@ -408,12 +401,8 @@ end
     JuMP.@constraint(jn, sin(x[1]) + x[2] <= 1.0)
     JuMP.@objective(jn, Min, (x[1] - 1)^2 + cos(x[2]))
     dn = NonconvexCore.DictModel(jn)
-    ev = NonconvexIpopt._jump_evaluator(
-        NonconvexCore.getobjective(dn),
-        NonconvexCore.getineqconstraints(dn),
-        NonconvexCore.geteqconstraints(dn),
-    )
-    @test ev !== nothing
+    nvm = NonconvexCore.tovecmodel(dn)[1]
+    @test NonconvexCore.jump_evaluator(nvm) !== nothing
 end
 
 @testitem "Remaining option and branch coverage" begin
